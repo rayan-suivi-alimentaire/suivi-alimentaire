@@ -1,13 +1,13 @@
 // Serveur de Rayan — Suivi Alimentaire Propre
-// IA spécialisée alimentation. Clé IA gratuite dans GEMINI_API_KEY (variable du serveur, jamais dans l'application).
+// IA spécialisée alimentation. Clé IA gratuite dans ZAI_API_KEY (variable du serveur, jamais dans l'application).
 // Limites : 10 questions / jour / compte, 5 analyses photo / jour / compte (comparateur = 2).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
 const PORT = process.env.PORT || 3000;
-const KEY = process.env.GEMINI_API_KEY || '';
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
+const KEY = process.env.ZAI_API_KEY || '';
+const MODEL = process.env.ZAI_MODEL || 'glm-4.6v-flash';
 const counts = new Map(); // user|date|type -> n (mémoire du serveur; brancher KV/Firebase pour durable)
 
 const SYSTEM = `Tu es l'IA spécialisée alimentation et nutrition de l'application Suivi Alimentaire de Rayan.
@@ -27,21 +27,18 @@ function checkLimit(user, type, cost) {
 }
 
 async function askAI(parts) {
-  if (!KEY) throw new Error('GEMINI_API_KEY manquante sur le serveur');
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
-  const r = await fetch(url, {
+  if (!KEY) throw new Error('ZAI_API_KEY manquante sur le serveur');
+  const content = parts.map(p => p.text ? { type:'text', text:p.text } : { type:'image_url', image_url:{ url:`data:${p.mime};base64,${p.data}` } });
+  const r = await fetch('https://api.z.ai/api/paas/v4/chat/completions', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM }] },
-      contents: [{ role: 'user', parts }],
-    }),
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + KEY },
+    body: JSON.stringify({ model: MODEL, messages:[{role:'system',content:SYSTEM},{role:'user',content}] }),
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error('IA: ' + (data.error?.message || r.status));
-  return data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+  return data.choices?.[0]?.message?.content || '';
 }
-const imgPart = (b64, mime) => ({ inlineData: { mimeType: mime || 'image/jpeg', data: String(b64).replace(/^data:[^,]+,/, '') } });
+const imgPart = (b64, mime) => ({ mime: mime || 'image/jpeg', data: String(b64).replace(/^data:[^,]+,/, '') });
 
 const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
