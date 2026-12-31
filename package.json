@@ -1,0 +1,1 @@
+{"description":"Serveur de Rayan pour Suivi Alimentaire Propre : IA spécialisée alimentation, limites 10 questions et 5 analyses photo par jour.","engines":{"node":">=18"},"main":"server.js","name":"suivi-alimentaire-serveur","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
